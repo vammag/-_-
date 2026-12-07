@@ -8,36 +8,27 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #000011; color: #fff; font-family: sans-serif; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
 
-  /* Статус бар */
   #status { padding: 5px 10px; font-size: 10px; background: #000; color: #88aacc; white-space: pre-wrap; font-family: monospace; z-index: 50; position: relative; }
-
-  /* Сцена 3D (pointer-events: none — пропускает клики сквозь себя) */
   #canvasWrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; }
 
-  /* Кнопка Пробудить */
   #startBtn {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     padding: 20px 40px; font-size: 22px; color: #fff; background: rgba(0,80,160,0.8);
     border: 2px solid #4488ff; border-radius: 50px; z-index: 1000;
-    box-shadow: 0 0 30px #0066ff; cursor: pointer;
-    touch-action: manipulation; /* Убирает задержку нажатия на телефоне */
+    box-shadow: 0 0 30px #0066ff; cursor: pointer; touch-action: manipulation;
   }
   #startBtn:active { transform: translate(-50%, -50%) scale(0.95); background: rgba(0,120,200,1); }
 
-  /* Чат (скрыт по умолчанию) */
   #chat {
-    display: none;
-    position: absolute; top: 30px; left: 10px; right: 10px; bottom: 80px;
+    display: none; position: absolute; top: 30px; left: 10px; right: 10px; bottom: 80px;
     overflow-y: auto; z-index: 10; flex-direction: column; gap: 8px;
   }
   .msg { padding: 10px 14px; border-radius: 15px; max-width: 85%; font-size: 15px; line-height: 1.3; word-wrap: break-word; }
   .msg.sphere { background: rgba(0,60,120,0.9); color: #cceeff; border: 1px solid #44aaff; align-self: flex-start; }
   .msg.user { background: rgba(60,60,80,0.9); color: #fff; align-self: flex-end; }
 
-  /* Панель ввода (скрыта по умолчанию) */
   #inputBar {
-    display: none;
-    position: absolute; bottom: 0; left: 0; right: 0;
+    display: none; position: absolute; bottom: 0; left: 0; right: 0;
     padding: 10px; background: #001122; border-top: 1px solid #224466;
     gap: 8px; z-index: 20;
   }
@@ -45,19 +36,16 @@
     flex: 1; padding: 12px; border-radius: 10px; border: 1px solid #44aaff;
     background: #112233; color: #fff; font-size: 16px; outline: none;
   }
-  #sendBtn {
+  #sendBtn, #micBtn {
     width: 50px; height: 50px; border-radius: 10px; border: none;
-    background: #0055aa; color: #fff; font-size: 20px; font-weight: bold;
+    color: #fff; font-size: 20px; font-weight: bold;
   }
-  #micBtn {
-    width: 50px; height: 50px; border-radius: 10px; border: none;
-    background: #113355; color: #fff; font-size: 20px;
-  }
+  #sendBtn { background: #0055aa; }
+  #micBtn { background: #113355; }
   #micBtn.on { background: #aa2222; animation: bl 1s infinite; }
   @keyframes bl { 50% { opacity: 0.5; } }
 </style>
 
-<!-- Подключаем 3D и Мозг -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://js.puter.com/v2/"></script>
 </head>
@@ -67,7 +55,6 @@
 <div id="canvasWrap"></div>
 <div id="chat"></div>
 
-<!-- ВЫЗОВ ФУНКЦИИ ПРЯМО В HTML -->
 <button id="startBtn" onclick="wakeUp()">Пробудить</button>
 
 <div id="inputBar">
