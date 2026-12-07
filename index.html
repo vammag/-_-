@@ -11,7 +11,7 @@
   /* Статус бар */
   #status { padding: 5px 10px; font-size: 10px; background: #000; color: #88aacc; white-space: pre-wrap; font-family: monospace; z-index: 50; position: relative; }
 
-  /* Сцена 3D (pointer-events: none — чтобы не мешала нажимать кнопки) */
+  /* Сцена 3D (pointer-events: none — пропускает клики сквозь себя) */
   #canvasWrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; }
 
   /* Кнопка Пробудить */
@@ -20,13 +20,13 @@
     padding: 20px 40px; font-size: 22px; color: #fff; background: rgba(0,80,160,0.8);
     border: 2px solid #4488ff; border-radius: 50px; z-index: 1000;
     box-shadow: 0 0 30px #0066ff; cursor: pointer;
-    transition: transform 0.1s;
+    touch-action: manipulation; /* Убирает задержку нажатия на телефоне */
   }
   #startBtn:active { transform: translate(-50%, -50%) scale(0.95); background: rgba(0,120,200,1); }
 
   /* Чат (скрыт по умолчанию) */
   #chat {
-    display: none; /* Появится после пробуждения */
+    display: none;
     position: absolute; top: 30px; left: 10px; right: 10px; bottom: 80px;
     overflow-y: auto; z-index: 10; flex-direction: column; gap: 8px;
   }
@@ -36,7 +36,7 @@
 
   /* Панель ввода (скрыта по умолчанию) */
   #inputBar {
-    display: none; /* Появится после пробуждения */
+    display: none;
     position: absolute; bottom: 0; left: 0; right: 0;
     padding: 10px; background: #001122; border-top: 1px solid #224466;
     gap: 8px; z-index: 20;
@@ -57,22 +57,23 @@
   @keyframes bl { 50% { opacity: 0.5; } }
 </style>
 
+<!-- Подключаем 3D и Мозг -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://js.puter.com/v2/"></script>
 </head>
 <body>
 
-<div id="status">Загрузка системы...</div>
+<div id="status">Инициализация...</div>
 <div id="canvasWrap"></div>
-
 <div id="chat"></div>
 
-<button id="startBtn">Пробудить</button>
+<!-- ВЫЗОВ ФУНКЦИИ ПРЯМО В HTML -->
+<button id="startBtn" onclick="wakeUp()">Пробудить</button>
 
 <div id="inputBar">
   <input id="textInput" type="text" placeholder="Напиши сфере..." autocomplete="off">
-  <button id="sendBtn">➤</button>
-  <button id="micBtn">🎤</button>
+  <button id="sendBtn" onclick="sendText()">➤</button>
+  <button id="micBtn" onclick="toggleMic()">🎤</button>
 </div>
 
 <script src="app.js"></script>
