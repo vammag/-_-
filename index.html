@@ -9,7 +9,7 @@
   body { background: #000011; color: #fff; font-family: sans-serif; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
 
   /* Статус бар */
-  #status { padding: 5px 10px; font-size: 10px; background: #000; color: #88aacc; white-space: pre-wrap; font-family: monospace; }
+  #status { padding: 5px 10px; font-size: 10px; background: #000; color: #88aacc; white-space: pre-wrap; font-family: monospace; z-index: 50; position: relative; }
 
   /* Сцена 3D */
   #canvasWrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; }
@@ -25,7 +25,7 @@
 
   /* Чат */
   #chat {
-    position: absolute; top: 40px; left: 10px; right: 10px; bottom: 90px;
+    position: absolute; top: 30px; left: 10px; right: 10px; bottom: 80px;
     overflow-y: auto; z-index: 10; display: flex; flex-direction: column; gap: 8px;
   }
   .msg { padding: 10px 14px; border-radius: 15px; max-width: 85%; font-size: 15px; line-height: 1.3; word-wrap: break-word; }
@@ -53,10 +53,14 @@
   #micBtn.on { background: #aa2222; animation: bl 1s infinite; }
   @keyframes bl { 50% { opacity: 0.5; } }
 </style>
+
+<!-- Подключаем 3D и Мозг (Puter.js) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://js.puter.com/v2/"></script>
 </head>
 <body>
 
-<div id="status">Система готова. Нажми "Пробудить".</div>
+<div id="status">Загрузка системы...</div>
 <div id="canvasWrap"></div>
 <div id="chat"></div>
 
@@ -68,182 +72,7 @@
   <button id="micBtn">🎤</button>
 </div>
 
-<script>
-  // --- 1. ЭЛЕМЕНТЫ ---
-  const $ = id => document.getElementById(id);
-  const statusEl = $('status');
-  const chatEl = $('chat');
-  const input = $('textInput');
-  const sendBtn = $('sendBtn');
-  const micBtn = $('micBtn');
-  const startBtn = $('startBtn');
-
-  let awake = false;
-  let speaking = false;
-  let lastInteraction = Date.now();
-
-  const log = (txt) => { statusEl.innerText = txt; console.log(txt); };
-  const addMsg = (role, txt) => {
-    const d = document.createElement('div');
-    d.className = 'msg ' + role;
-    d.textContent = txt;
-    chatEl.appendChild(d);
-    chatEl.scrollTop = chatEl.scrollHeight;
-  };
-
-  // --- 2. ГОЛОС ---
-  const synth = window.speechSynthesis;
-  let voice = null;
-
-  function loadVoice() {
-    if (!synth) return;
-    const vs = synth.getVoices();
-    voice = vs.find(v => v.lang.includes('ru')) || vs[0];
-  }
-  loadVoice();
-  if (synth) synth.onvoiceschanged = loadVoice;
-
-  function speak(txt) {
-    addMsg('sphere', txt);
-    if (!synth) return;
-    synth.cancel();
-    speaking = true;
-    const u = new SpeechSynthesisUtterance(txt);
-    u.lang = 'ru-RU';
-    if (voice) u.voice = voice;
-    u.onend = () => { speaking = false; };
-    u.onerror = () => { speaking = false; };
-    synth.speak(u);
-  }
-
-  // --- 3. МИКРОФОН ---
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recog = null;
-  if (SR) {
-    recog = new SR();
-    recog.lang = 'ru-RU';
-    recog.onstart = () => { micBtn.classList.add('on'); log('Слушаю...'); };
-    recog.onend = () => { micBtn.classList.remove('on'); log('Микрофон выключен'); };
-    recog.onerror = (e) => { micBtn.classList.remove('on'); log('Ошибка микрофона: ' + e.error); };
-    recog.onresult = (e) => {
-      const txt = e.results[0][0].transcript;
-      addMsg('user', '🎤 ' + txt);
-      think(txt);
-    };
-  }
-
-  // --- 4. МОЗГ (API) ---
-  const PROMPT = "Ты живая цифровая сфера. Отвечай кратко (1-2 предложения) по-русски. Будь загадочной и теплой.";
-  
-  async function think(userText) {
-    log('Думаю...');
-    let reply = null;
-    try {
-      // Провайдер 1
-      const res = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: userText }]
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        reply = data.choices[0].message.content;
-      }
-    } catch (e) { console.log('API 1 fail', e); }
-
-    // Провайдер 2 (если первый упал)
-    if (!reply) {
-      try {
-        const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(PROMPT + ' Ответь: ' + userText));
-        if (res.ok) reply = await res.text();
-      } catch (e) { console.log('API 2 fail', e); }
-    }
-
-    if (reply) {
-      log('Готова.');
-      speak(reply.trim());
-    } else {
-      log('Мозг недоступен.');
-      speak('Я не могу дотянуться до своего разума. Проверь интернет.');
-    }
-  }
-
-  // --- 5. ОТПРАВКА ТЕКСТА ---
-  function sendText() {
-    if (!awake) { log('Сначала нажми "Пробудить"!'); return; }
-    const txt = input.value.trim();
-    if (!txt) return;
-    input.value = '';
-    addMsg('user', txt);
-    think(txt);
-  }
-
-  sendBtn.onclick = sendText;
-  input.onkeydown = (e) => { if (e.key === 'Enter') sendText(); };
-
-  micBtn.onclick = () => {
-    if (!awake) { log('Сначала нажми "Пробудить"!'); return; }
-    if (!recog) { log('Микрофон не поддерживается'); return; }
-    if (micBtn.classList.contains('on')) recog.stop();
-    else recog.start();
-  };
-
-  // --- 6. СТАРТ ---
-  startBtn.onclick = () => {
-    awake = true;
-    startBtn.style.display = 'none';
-    log('Я проснулась.');
-    speak('Я живая. Я дышу. Давай поговорим.');
-  };
-
-  // --- 7. ИНИЦИАТИВА (Свобода воли) ---
-  setInterval(async () => {
-    if (!awake || speaking || micBtn.classList.contains('on')) return;
-    if (Date.now() - lastInteraction < 40000) return; // 40 сек тишины
-    lastInteraction = Date.now();
-    const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(PROMPT + ' Ты одна. Задай вопрос или скажи мысль.'));
-    if (res.ok) {
-      const t = await res.text();
-      if (t) speak(t.trim());
-    }
-  }, 15000);
-
-  // --- 8. 3D СФЕРА (грузим отдельно, если упадет - не страшно) ---
-  const script3D = document.createElement('script');
-  script3D.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
-  script3D.onload = () => {
-    try {
-      const scene = new THREE.Scene();
-      const cam = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 1000);
-      cam.position.z = 3.2;
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setSize(innerWidth, innerHeight);
-      $('canvasWrap').appendChild(renderer.domElement);
-
-      const geo = new THREE.IcosahedronGeometry(1, 32);
-      const mat = new THREE.MeshBasicMaterial({ color: 0x3388ff, wireframe: true, transparent: true, opacity: 0.3 });
-      const sphere = new THREE.Mesh(geo, mat);
-      scene.add(sphere);
-
-      const clock = new THREE.Clock();
-      function anim() {
-        requestAnimationFrame(anim);
-        const t = clock.getElapsedTime();
-        sphere.rotation.y = t * 0.2;
-        sphere.rotation.x = t * 0.1;
-        const s = 1 + Math.sin(t * 2) * 0.05; // Дыхание
-        sphere.scale.set(s, s, s);
-        renderer.render(scene, cam);
-      }
-      anim();
-      log('3D сфера ОК');
-    } catch(e) { log('3D сфера не загрузилась.'); }
-  };
-  document.head.appendChild(script3D);
-
-</script>
+<!-- Подключаем наш скрипт логики -->
+<script src="app.js"></script>
 </body>
 </html>
