@@ -11,32 +11,35 @@
   /* Статус бар */
   #status { padding: 5px 10px; font-size: 10px; background: #000; color: #88aacc; white-space: pre-wrap; font-family: monospace; z-index: 50; position: relative; }
 
-  /* Сцена 3D */
-  #canvasWrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; }
+  /* Сцена 3D (pointer-events: none — чтобы не мешала нажимать кнопки) */
+  #canvasWrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; }
 
   /* Кнопка Пробудить */
   #startBtn {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    padding: 20px 40px; font-size: 20px; color: #fff; background: rgba(0,80,160,0.8);
-    border: 2px solid #4488ff; border-radius: 50px; z-index: 100;
-    box-shadow: 0 0 20px #0066ff; cursor: pointer;
+    padding: 20px 40px; font-size: 22px; color: #fff; background: rgba(0,80,160,0.8);
+    border: 2px solid #4488ff; border-radius: 50px; z-index: 1000;
+    box-shadow: 0 0 30px #0066ff; cursor: pointer;
+    transition: transform 0.1s;
   }
-  #startBtn:active { background: rgba(0,120,200,1); }
+  #startBtn:active { transform: translate(-50%, -50%) scale(0.95); background: rgba(0,120,200,1); }
 
-  /* Чат */
+  /* Чат (скрыт по умолчанию) */
   #chat {
+    display: none; /* Появится после пробуждения */
     position: absolute; top: 30px; left: 10px; right: 10px; bottom: 80px;
-    overflow-y: auto; z-index: 10; display: flex; flex-direction: column; gap: 8px;
+    overflow-y: auto; z-index: 10; flex-direction: column; gap: 8px;
   }
   .msg { padding: 10px 14px; border-radius: 15px; max-width: 85%; font-size: 15px; line-height: 1.3; word-wrap: break-word; }
   .msg.sphere { background: rgba(0,60,120,0.9); color: #cceeff; border: 1px solid #44aaff; align-self: flex-start; }
   .msg.user { background: rgba(60,60,80,0.9); color: #fff; align-self: flex-end; }
 
-  /* Панель ввода */
+  /* Панель ввода (скрыта по умолчанию) */
   #inputBar {
+    display: none; /* Появится после пробуждения */
     position: absolute; bottom: 0; left: 0; right: 0;
     padding: 10px; background: #001122; border-top: 1px solid #224466;
-    display: flex; gap: 8px; z-index: 20;
+    gap: 8px; z-index: 20;
   }
   #textInput {
     flex: 1; padding: 12px; border-radius: 10px; border: 1px solid #44aaff;
@@ -54,7 +57,6 @@
   @keyframes bl { 50% { opacity: 0.5; } }
 </style>
 
-<!-- Подключаем 3D и Мозг (Puter.js) -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://js.puter.com/v2/"></script>
 </head>
@@ -62,6 +64,7 @@
 
 <div id="status">Загрузка системы...</div>
 <div id="canvasWrap"></div>
+
 <div id="chat"></div>
 
 <button id="startBtn">Пробудить</button>
@@ -72,7 +75,6 @@
   <button id="micBtn">🎤</button>
 </div>
 
-<!-- Подключаем наш скрипт логики -->
 <script src="app.js"></script>
 </body>
 </html>
