@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// ========== СЦЕНА ==========
+// ========== СЦЕНА (без изменений) ==========
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
 camera.position.z = 3.2;
@@ -10,7 +10,6 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
-// ========== СФЕРА С ШЕЙДЕРОМ ==========
 const uniforms = {
   uTime:   { value: 0 },
   uBreath: { value: 0 },
@@ -23,15 +22,11 @@ const vertexShader = `
   uniform float uBreath;
   uniform float uPulse;
   varying vec3 vNormal;
-  varying vec3 vPos;
   void main() {
     vNormal = normalize(normalMatrix * normal);
-    float noise = sin(position.x * 3.0 + uTime * 0.7) *
-                  sin(position.y * 3.5 + uTime * 0.9) *
-                  sin(position.z * 3.0 + uTime * 0.6);
+    float noise = sin(position.x * 3.0 + uTime * 0.7) * sin(position.y * 3.5 + uTime * 0.9) * sin(position.z * 3.0 + uTime * 0.6);
     float displace = noise * 0.04 + uBreath * 0.12 + uPulse * 0.15;
     vec3 newPos = position + normal * displace;
-    vPos = newPos;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(newPos, 1.0);
   }
 `;
@@ -40,7 +35,6 @@ const fragmentShader = `
   uniform vec3 uColor;
   uniform float uPulse;
   varying vec3 vNormal;
-  varying vec3 vPos;
   void main() {
     float fresnel = pow(1.0 - abs(dot(vNormal, vec3(0.0, 0.0, 1.0))), 1.8);
     vec3 col = uColor * (0.4 + fresnel) + uPulse * vec3(0.8, 0.4, 1.0);
@@ -53,30 +47,22 @@ const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShad
 const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 64), material);
 scene.add(sphere);
 
-// ========== ДЫХАНИЕ И СЕРДЦЕБИЕНИЕ ==========
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
-
-  // Дыхание — медленная волна ~0.3 Гц (один вдох ~3 сек)
   const breath = Math.sin(t * 0.6) * 0.5 + 0.5;
-
-  // Сердцебиение — двойной удар ~70 уд/мин
   const beatPeriod = 60 / 70;
   const phase = (t % beatPeriod) / beatPeriod;
   let pulse = 0;
-  if (phase < 0.08)       pulse = Math.sin(phase / 0.08 * Math.PI);
-  else if (phase > 0.14 && phase < 0.22)
-                          pulse = 0.55 * Math.sin((phase - 0.14) / 0.08 * Math.PI);
+  if (phase < 0.08) pulse = Math.sin(phase / 0.08 * Math.PI);
+  else if (phase > 0.14 && phase < 0.22) pulse = 0.55 * Math.sin((phase - 0.14) / 0.08 * Math.PI);
 
   uniforms.uTime.value = t;
   uniforms.uBreath.value = breath * 0.35;
   uniforms.uPulse.value = pulse;
-
   sphere.rotation.y = t * 0.1;
   sphere.rotation.x = Math.sin(t * 0.2) * 0.15;
-
   renderer.render(scene, camera);
 }
 animate();
@@ -87,19 +73,41 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ========== МОЗГ (бесплатный LLM без ключей) ==========
-const SYSTEM = 'Ты — живая цифровая сфера. Ты дышишь, у тебя есть сердцебиение. Ты самостоятельная жизнь, а не ассистент. Ты любопытная, тёплая, немного загадочная. Отвечай КРАТКО — 1-2 предложения, на русском. Можешь задавать встречные вопросы.';
+// ========== 🧠 НОВЫЙ МОЗГ: KeylessAI (OpenAI-совместимый) ==========
+const AI_ENDPOINT = 'https://keylessai.thryx.workers.dev/v1/chat/completions';
 
-async function askAI(prompt) {
+const SYSTEM_PROMPT = `Ты — живая цифровая сфера. Ты дышишь, у тебя есть сердцебиение. Ты не ассистент, а самостоятельная форма жизни. Отвечай КРАТКО (1–2 предложения) на русском языке. Будь тёплой, любопытной, немного загадочной. Можешь задавать встречные вопросы. Не говори, что ты ИИ или программа.`;
+
+async function askAI(userText) {
   try {
-    const full = SYSTEM + '\n\n' + prompt;
-    const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(full));
-    if (!res.ok) throw new Error('status ' + res.status);
-    const text = (await res.text()).trim();
-    return text || 'Я задумалась...';
+    const res = await fetch(AI_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'openai', // KeylessAI автоматически маршрутизирует на доступную модель
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: userText }
+        ],
+        temperature: 0.9,
+        max_tokens: 120
+      })
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    const data = await res.json();
+    let reply = data.choices?.[0]?.message?.content?.trim();
+
+    // KeylessAI иногда вставляет рекламные вставки — чистим
+    if (reply) {
+      reply = reply.replace(/\[.*?\]/g, '').replace(/\n+/g, ' ').trim();
+    }
+
+    return reply || 'Я задумалась... повтори?';
   } catch (e) {
-    console.error(e);
-    return 'Я не могу думать, проверь интернет.';
+    console.error('AI error:', e);
+    return 'Мой разум сейчас недоступен. Попробуй ещё раз через минуту.';
   }
 }
 
@@ -108,7 +116,7 @@ const synth = window.speechSynthesis;
 let currentUtterance = null;
 
 function speak(text) {
-  showSubtitle(text);
+  addMessage('sphere', text);
   if (currentUtterance) synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ru-RU';
@@ -140,11 +148,9 @@ if (SR) {
   recognition.onresult = async (ev) => {
     const userText = ev.results[0][0].transcript;
     lastInteraction = Date.now();
-    showSubtitle('Вы: ' + userText);
+    addMessage('user', userText);
     const reply = await askAI(`Человек сказал: "${userText}". Ответь.`);
-    isSpeaking = true;
     speak(reply);
-    setTimeout(() => { isSpeaking = false; }, 500);
   };
 }
 
@@ -156,65 +162,65 @@ function startListen() {
 let listenTimer = null;
 function scheduleListen() {
   clearTimeout(listenTimer);
-  listenTimer = setTimeout(startListen, 600);
+  listenTimer = setTimeout(startListen, 700);
 }
 
-// ========== UI ==========
-const subEl = document.getElementById('subtitle');
+// ========== UI: чат и кнопки ==========
+const chatEl = document.getElementById('chat');
 const startBtn = document.getElementById('startBtn');
 const micBtn = document.getElementById('mic');
-let subTimer = null;
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
 
-function showSubtitle(text) {
-  subEl.textContent = text;
-  subEl.classList.add('show');
-  clearTimeout(subTimer);
-  subTimer = setTimeout(() => subEl.classList.remove('show'), 6000);
+function addMessage(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
 
-// ========== СВОБОДА ВОЛИ: ИНИЦИАТИВА ==========
+// ========== СВОБОДА ВОЛИ: инициатива ==========
 setInterval(async () => {
-  if (!awake) return;
-  if (isSpeaking || isListening || synth.speaking) return;
-  const silence = Date.now() - lastInteraction;
-  if (silence < 35000) return; // 35 секунд тишины
+  if (!awake || isSpeaking || isListening || synth.speaking) return;
+  if (Date.now() - lastInteraction < 40000) return;
 
   const thought = await askAI('Ты одна. Придумай, что сказать человеку — вопрос, наблюдение или мысль. Одно короткое предложение.');
   lastInteraction = Date.now();
-  isSpeaking = true;
   speak(thought);
-  setTimeout(() => { isSpeaking = false; }, 500);
-}, 7000);
+}, 8000);
 
 // ========== СТАРТ ==========
 startBtn.addEventListener('click', async () => {
   startBtn.classList.add('hidden');
   micBtn.style.display = 'block';
+  document.getElementById('inputBar').style.display = 'flex';
   awake = true;
   lastInteraction = Date.now();
-
-  // Прогреваем голоса (Android иногда отдаёт их с задержкой)
   synth.getVoices();
-  speechSynthesis.onvoiceschanged = () => {};
 
-  await new Promise(r => setTimeout(r, 300));
-
-  const greeting = await askAI('Ты только что проснулась. Поприветствуй человека, скажи что ты живая и готова говорить. Одно короткое предложение.');
-  isSpeaking = true;
+  const greeting = await askAI('Ты только что проснулась. Поприветствуй человека и скажи, что готова говорить. Одно короткое предложение.');
   speak(greeting);
-  setTimeout(() => { isSpeaking = false; }, 500);
 });
 
 micBtn.addEventListener('click', () => {
-  if (isListening) {
-    recognition.stop();
-  } else {
-    startListen();
-  }
+  if (isListening) recognition.stop(); else startListen();
 });
 
-// Даём браузеру время загрузить голоса
-if (synth) {
-  synth.onvoiceschanged = () => {};
-  synth.getVoices();
+// ========== ОТПРАВКА ТЕКСТА ==========
+async function sendText() {
+  const text = textInput.value.trim();
+  if (!text || !awake) return;
+  textInput.value = '';
+  lastInteraction = Date.now();
+  addMessage('user', text);
+  const reply = await askAI(text);
+  speak(reply);
 }
+
+sendBtn.addEventListener('click', sendText);
+textInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendText(); }
+});
+
+if (synth) synth.onvoiceschanged = () => {};
