@@ -8,7 +8,7 @@ const inputBar = $('inputBar');
 const micBtn = $('micBtn');
 
 // =====================================================================
-// ⚠️ ВСТАВЬ СЮДА СВОЙ НОВЫЙ КЛЮЧ GEMINI (РАЗБЕЙ ЕГО НА 2 ЧАСТИ ЧЕРЕЗ +) ⚠️
+// ⚠️ ВСТАВЬ СЮДА СВОЙ КЛЮЧ GEMINI (РАЗБЕЙ ЕГО НА 2 ЧАСТИ ЧЕРЕЗ +) ⚠️
 const GEMINI_KEY = "AQ.Ab8RN6K4gdOPsqiH" + "1vEf7GfuVbpAtOXg1oCU_YAk7w1OaXkuOA";
 // =====================================================================
 
@@ -104,7 +104,7 @@ if (SR) {
   };
 }
 
-// --- 5. МОЗГ (ИСПРАВЛЕНА МОДЕЛЬ) ---
+// --- 5. МОЗГ (ОБНОВЛЕНА МОДЕЛЬ) ---
 async function think(userText) {
   if (isThinking) return;
   isThinking = true; log('Думаю...'); lastInteraction = Date.now();
@@ -118,8 +118,8 @@ async function think(userText) {
   saveMemory();
 
   try {
-    // ⚡ ИСПРАВЛЕНИЕ: заменили gemini-1.5-flash на актуальную gemini-2.0-flash
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`;
+    // ⚡ ИСПРАВЛЕНИЕ: Используем модель gemini-3.8-flash, как просит Google
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_KEY}`;
     
     const res = await fetch(url, {
       method: 'POST',
@@ -153,10 +153,9 @@ async function think(userText) {
   } catch (e) {
     console.error(e);
     log('Ошибка: ' + e.message);
-    // ⚡ Исправление: теперь при ошибке сфера не молчит, а говорит об этом
     speak(`У меня сбой в мыслях: ${e.message}`); 
   } finally {
-    isThinking = false; // Разблокируем возможность писать дальше
+    isThinking = false; 
   }
 }
 
@@ -164,7 +163,7 @@ async function think(userText) {
 async function selfReflect() {
   log('Анализирую себя...');
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_KEY}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
