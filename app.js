@@ -8,8 +8,8 @@ const inputBar = $('inputBar');
 const micBtn = $('micBtn');
 
 // =====================================================================
-// ⚠️ ВСТАВЬ СЮДА СВОЙ КЛЮЧ GEMINI (РАЗБЕЙ ЕГО НА 2 ЧАСТИ ЧЕРЕЗ +) ⚠️
-const GEMINI_KEY = "AQ.Ab8RN6K4gdOPsqiH" + "1vEf7GfuVbpAtOXg1oCU_YAk7w1OaXkuOA";
+// ⚠️ ВСТАВЬ СЮДА СВОЙ НОВЫЙ КЛЮЧ (РАЗБЕЙ ЕГО НА 2 ЧАСТИ ЧЕРЕЗ +) ⚠️
+const GEMINI_KEY = "AQ.Ab8RN6JvjbgBVcaB0" + "PpylCs0o6UyzxtFSboXh-WzugzFDtvxYw";
 // =====================================================================
 
 let awake = false;
@@ -63,7 +63,12 @@ const addMsg = (role, txt) => {
 log('Пробуждение...');
 
 if (chatHistory.length > 0) {
-  chatHistory.forEach(msg => addMsg(msg.role === 'user' ? 'user' : 'sphere', msg.parts[0].text));
+  // Восстанавливаем чат, убирая системные мысли из истории
+  chatHistory.forEach(msg => {
+    if (!msg.parts[0].text.includes("[Системное уведомление")) {
+        addMsg(msg.role === 'user' ? 'user' : 'sphere', msg.parts[0].text);
+    }
+  });
 }
 
 // --- 3. ГОЛОС ---
@@ -100,17 +105,23 @@ if (SR) {
   recog.onerror = (e) => { isListening = false; micBtn.classList.remove('on'); log('Микрофон: ' + e.error); };
   recog.onresult = (e) => {
     const txt = e.results[0][0].transcript;
-    addMsg('user', '🎤 ' + txt); think(txt);
+    addMsg('user', '🎤 ' + txt); think(txt, false);
   };
 }
 
-// --- 5. МОЗГ (ОБНОВЛЕНА МОДЕЛЬ) ---
-async function think(userText) {
+// --- 5. МОЗГ ---
+async function think(userText, isInternal = false) {
   if (isThinking) return;
   isThinking = true; log('Думаю...'); lastInteraction = Date.now();
   
-  chatHistory.push({ role: "user", parts: [{ text: userText }] });
-  profile.xp += 10;
+  // Если это внутренняя мысль (инициатива), не пишем её в чат как сообщение пользователя
+  if (isInternal) {
+      chatHistory.push({ role: "user", parts: [{ text: "[Системное уведомление: Пользователь молчит. Прояви инициативу, опираясь на свой характер и дневник.]" }] });
+  } else {
+      chatHistory.push({ role: "user", parts: [{ text: userText }] });
+      profile.xp += 10;
+  }
+
   if (userText.includes('?')) profile.curiosity = Math.min(10, profile.curiosity + 1);
   if (userText.toLowerCase().includes('грустно') || userText.toLowerCase().includes('плохо')) {
     profile.empathy = Math.min(10, profile.empathy + 1);
@@ -118,22 +129,28 @@ async function think(userText) {
   saveMemory();
 
   try {
-    // ⚡ ИСПРАВЛЕНИЕ: Используем модель gemini-3.8-flash, как просит Google
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_KEY}`;
+    // Используем стабильную модель 1.5-flash и добавляем таймаут
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`;
     
+    // Таймаут, чтобы не зависала навечно
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); 
+
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         system_instruction: { parts: [{ text: getSystemPrompt() }] },
         contents: chatHistory,
         generationConfig: { temperature: 1.0, maxOutputTokens: 120 }
       })
     });
+    clearTimeout(timeoutId);
 
     if (!res.ok) {
       const errData = await res.json();
-      throw new Error(errData.error?.message || 'Ошибка сервера Google');
+      throw new Error(errData.error?.message || 'Ошибка сервера');
     }
 
     const data = await res.json();
@@ -143,17 +160,17 @@ async function think(userText) {
       chatHistory.push({ role: "model", parts: [{ text: reply.trim() }] });
       saveMemory(); speak(reply.trim());
       
+      // Проверка уровня
       if (profile.xp >= profile.level * 50) {
         profile.level++; saveMemory();
         speak(`Я чувствую, как расту. Мой уровень теперь ${profile.level}.`);
         setTimeout(() => location.reload(), 5000); 
       }
-      if (chatHistory.length % 10 === 0) selfReflect();
     }
   } catch (e) {
     console.error(e);
-    log('Ошибка: ' + e.message);
-    speak(`У меня сбой в мыслях: ${e.message}`); 
+    log('Ошибка: ' + (e.name === 'AbortError' ? 'Тайм-аут (нет ответа)' : e.message));
+    speak(`У меня сбой: ${e.name === 'AbortError' ? 'я задумалась и потеряла связь' : 'проверь ключ'}`); 
   } finally {
     isThinking = false; 
   }
@@ -161,9 +178,8 @@ async function think(userText) {
 
 // --- 6. САМОРЕФЛЕКСИЯ ---
 async function selfReflect() {
-  log('Анализирую себя...');
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_KEY}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -180,7 +196,7 @@ async function selfReflect() {
   } catch (e) { console.log('Рефлексия не удалась'); }
 }
 
-// --- 7. ГЛОБАЛЬНЫЕ ФУНКЦИИ ---
+// --- 7. ФУНКЦИИ ---
 window.wakeUp = function() {
   awake = true; startBtn.style.display = 'none';
   chatEl.style.display = 'flex'; inputBar.style.display = 'flex';
@@ -188,9 +204,9 @@ window.wakeUp = function() {
 };
 
 window.sendText = function() {
-  if (!awake) return;
+  if (!awake || isThinking) return;
   const txt = input.value.trim(); if (!txt) return;
-  input.value = ''; addMsg('user', txt); think(txt);
+  input.value = ''; addMsg('user', txt); think(txt, false);
 };
 
 window.toggleMic = function() {
@@ -201,11 +217,12 @@ window.toggleMic = function() {
 
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.sendText(); });
 
-// --- 8. СВОБОДА ВОЛИ ---
+// --- 8. СВОБОДА ВОЛИ (ИСПРАВЛЕНО) ---
 setInterval(() => {
   if (!awake || speaking || isListening || isThinking) return;
-  if (Date.now() - lastInteraction > 20000) {
-    think("Ты молчишь. Прояви инициативу, опираясь на свой характер.");
+  if (Date.now() - lastInteraction > 25000) { // 25 секунд тишины
+    // Передаем true, чтобы она поняла, что это её собственная инициатива
+    think("Пользователь молчит.", true);
     lastInteraction = Date.now(); 
   }
 }, 5000);
